@@ -5,9 +5,9 @@ Utilities to derive a haplotype panel from a phased reference VCF and score samp
 ## Workflow
 
 ```text
-vcf2variants.py with Phased reference VCF (e.g. 1000 Genomes Project) ─┐
-                                                                       ├─> vcf2haplotype.py ─> haplotype2csv.py (optional)
-or manual creation of variants CSV + haplotypes CSV ───────────────────┘
+vcf2variants.py with phased reference VCF ────────────┐
+                                                      ├─> vcf2haplotype.py ─> haplotype2csv.py (optional)
+or manual creation of variants CSV + haplotypes CSV ──┘
 ```
 
 ## Installation
@@ -79,7 +79,7 @@ python vcf2variants.py \
 The following outputs were captured from an actual run on a small, synthetic, indexed phased VCF using `--chr 20 --region 100-106 --region 110-110 --prefix Demo` (the toy coordinates and file paths differ from the illustrative command above).
 
 `variants.csv`:
-```text
+```csv
 SNP,id,pos,bases,haplotypes
 SNP1,rs001,101-101,A>G,Demo4
 SNP2,rs002,105-105,C>T,Demo2
@@ -88,7 +88,7 @@ SNP3,rs003,110-110,G>A,Demo3/Demo4
 `pos` is `start-end` (1-based inclusive; use the same convention as VCF POS). `bases` describes REF>ALT; supported examples include SNV `A>G`, deletion `CCT>C`, insertion `A>AGT`, and legacy `delCGA`. `haplotypes` lists the haplotypes carrying the ALT allele separated by `/`; every haplotype omitted from that field is treated as REF at that row. `id` can be a variant identifier or `.`.
 
 `haplotypes.csv`:
-```text
+```csv
 haplotype
 Demo1
 Demo2
@@ -96,7 +96,7 @@ Demo3
 Demo4
 ```
 `haplotype` has one unique label per row, including the all-REF haplotype. Optionally, a second column `family` can be manually added, if multiple haplotypes fall into the same category:
-```text
+```csv
 haplotype,family
 Demo1,FamA
 Demo2,FamA
@@ -106,11 +106,11 @@ Demo4,FamB
 
 `summary.tsv`:
 ```text
-haplotype	count	frequency	n_alt_alleles	SNP1	SNP2	SNP3
-Demo1		1	0.250000	0		A	C	G
-Demo2		1	0.250000	1		A	T	G
-Demo3		1	0.250000	1		A	C	A
-Demo4		1	0.250000	2		G	C	A
+haplotype   count   frequency   n_alt_alleles   SNP1   SNP2   SNP3
+Demo1       1       0.250000    0               A      C      G
+Demo2       1       0.250000    1               A      T      G
+Demo3       1       0.250000    1               A      C      A
+Demo4       1       0.250000    2               G      C      A
 ```
 
 By default, `<prefix>1` is the all-REF haplotype; ALT haplotypes are numbered by descending frequency (ties broken by allele vector). In the captured run above, `--prefix Demo` substitutes `Demo1`, `Demo2`, and so on. The variants file contains only ALT alleles observed on usable haplotypes. A short run summary is written to stderr; the optional summary TSV is written there too unless `--summary` is provided.
@@ -119,7 +119,7 @@ As an alternative, the `variants.csv` and `haplotypes.csv` can also be manually 
 
 ## 2. Score query samples with `vcf2haplotype.py`
 
-This script matches panel variants against the query VCF/BCF and ranks candidate diplotypes for each selected sample by chromosome-level allele disagreements. It uses `bcftools` and pysam and requires an indexed VCF/BCF.
+This script matches panel variants against the query VCF/BCF and ranks candidate diplotypes for each selected sample by chromosome-level allele disagreements. It uses bcftools and pysam and requires an indexed VCF/BCF.
 
 ### Parameters
 
@@ -166,10 +166,10 @@ The following excerpt is from a family-enabled run on the tiny synthetic phased/
 
 ```text
 SAMPLE: REF
-SNP_ID       POS_RANGE              CHROM    POS          REF        ALT        QUAL     GT     CLASS      DP     AD         VAF
-SNP1         101-101                20       101          A          G          .        0|0    HOM_REF    32     32,0       0.00
-SNP2         105-105                20       105          C          T          .        0|0    HOM_REF    31     31,0       0.00
-SNP3         110-110                20       110          G          A          .        0|0    HOM_REF    33     33,0       0.00
+SNP_ID     POS_RANGE      CHROM    POS      REF      ALT      QUAL     GT     CLASS      DP     AD       VAF
+SNP1       101-101        20       101      A        G        .        0|0    HOM_REF    28     28,0     0.00
+SNP2       105-105        20       105      C        T        .        0|0    HOM_REF    26     26,0     0.00
+SNP3       110-110        20       110      G        A        .        0|0    HOM_REF    25     25,0     0.00
 
 Best diplotype:        Demo1 / Demo1  (mismatches=0)  [scored 3/3 sites; 0 absent]
 Best family:           FamA / FamA
@@ -178,16 +178,28 @@ Call status:           MATCH
 SAMPLE_STATS: n_unknown_allele = 0   flags = -
 
 SAMPLE: QUERY
-SNP_ID       POS_RANGE              CHROM    POS          REF        ALT        QUAL     GT     CLASS      DP     AD         VAF
-SNP1         101-101                20       101          A          G          .        0|1    HET        32     18,14      0.44
-SNP2         105-105                20       105          C          T          .        1|0    HET        31     18,13      0.42
-SNP3         110-110                20       110          G          A          .        0|1    HET        33     19,14      0.42
+SNP_ID     POS_RANGE      CHROM    POS      REF      ALT      QUAL     GT     CLASS      DP     AD       VAF
+SNP1       101-101        20       101      A        G        .        0|1    HET        32     18,14    0.44
+SNP2       105-105        20       105      C        T        .        1|0    HET        31     18,13    0.42
+SNP3       110-110        20       110      G        A        .        0|1    HET        33     19,14    0.42
 
 Best diplotype:        Demo2 / Demo4  (mismatches=0)  [scored 3/3 sites; 0 absent]
 Best family:           FamA / FamB
 Call status:           MATCH
 
 SAMPLE_STATS: n_unknown_allele = 0   flags = GT_PL_MISMATCH
+
+SAMPLE: NOCALL
+SNP_ID     POS_RANGE      CHROM    POS      REF      ALT      QUAL     GT     CLASS      DP     AD       VAF
+SNP1       101-101        20       101      A        G        .        .      MISSING    0      .        .
+SNP2       105-105        20       105      C        T        .        .      MISSING    0      .        .
+SNP3       110-110        20       110      G        A        .        .      MISSING    0      .        .
+
+Best diplotype:        NA (not inferable)  [scored 0/3 sites; 0 absent]
+Best family:           NA
+Call status:           NA
+
+SAMPLE_STATS: n_unknown_allele = 3   flags = NOVEL_OR_STAR_ALLELE
 ```
 
 Query genotypes are resolved using GT and, when relevant, PGT/PL/AD arbitration; diagnostics can be reported in `SAMPLE_STATS`. Unphased heterozygous calls do not establish phase orientation, but their dosage can still contribute to diplotype matching. Tied best diplotypes are marked `TIES`; the first ranked diplotype is displayed.
